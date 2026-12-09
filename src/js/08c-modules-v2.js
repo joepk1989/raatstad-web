@@ -286,8 +286,8 @@
     const fx = []; for (const [K, m2] of (L.fx && L.fx[id]) || []) { let pl = v; for (const h of (Array.isArray(K[0]) ? K : [K])) { pl = mv2ClipKeep(pl, h); if (pl.length < 3) break; } if (pl.length >= 3) { pl.mat = m2; fx.push(pl); } }
     const k = L.fk && L.fk[id]; if (!k || !(L.f2 && L.f2[id])) return fx;
     const H = Array.isArray(k[0]) ? k : [k], uit = []; let binnen = v;
-    for (const h of H) { const buiten = mv2ClipKeep(binnen, [-h[0], -h[1], -h[2]]); if (buiten.length >= 3) uit.push(buiten); binnen = mv2ClipKeep(binnen, h); if (binnen.length < 3) break; }
-    return uit;
+    for (const h of H) { const buiten = mv2ClipKeep(binnen, [-h[0], -h[1], -h[2]]); if (buiten.length >= 3) { buiten.mat = L.f2[id]; uit.push(buiten); } binnen = mv2ClipKeep(binnen, h); if (binnen.length < 3) break; }
+    return fx.concat(uit);   // de overkant met zijn eigen materiaal (f2), en de losse stukken (fx) ook als er een knip is
   }
   // een knip (één lijn of een lijst) meenemen bij verplaatsen, draaien of spiegelen: F(x, z) beeldt een punt af
   function mv2KnipTf(k, F) {
