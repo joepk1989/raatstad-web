@@ -25,7 +25,7 @@ const { open, OUT, tik } = require('./helper');
   const balk = await p.evaluate(() => { const el = document.getElementById('bpFunctie'); return el && !el.hidden && [...el.querySelectorAll('[data-f]')].map(b => b.textContent); });
   zeg(Array.isArray(balk) && balk.join() === 'Wonen,Werken,Commercieel', 'het keuzebalkje staat er bij het Bouwpad', balk);
   const FAM = { wonen: ['Steeghuis', 'Wonen'], werken: ['Werkpand', 'Werken'], commercieel: ['Winkelpand', 'Winkels'] };
-  for (const f of ['werken', 'commercieel', 'wonen']) {
+  for (const f of (process.env.FUNCTIES || 'werken,commercieel,wonen').split(',')) {
     // de knop in het balkje aanklikken (zoals een speler)
     const knop = await p.evaluate(f => { const b = document.querySelector('#bpFunctie [data-f="' + f + '"]'), r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, f);
     await p.mouse.click(knop[0], knop[1]); await p.waitForTimeout(400);
@@ -50,6 +50,10 @@ const { open, OUT, tik } = require('./helper');
     zeg(!l.sprong && !l.tegen, f + ': het pad is nog helemaal af te lopen', l);
     await p.evaluate(() => { const S = window.__SC(), w = S.cellToWorld(0, 0); S.orbit.target.set(w.x, 2, w.z); S.orbit.dist = 75; S.orbit.phi = 0.95; S.orbit.theta = 0.7; S.applyOrbit(); });
     await p.mouse.move(3, 3); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + '/bouwpad_functies_' + f + '.png' });
+    await p.evaluate(() => { const S = window.__SC(), w = S.cellToWorld(-1, 0); S.orbit.target.set(w.x, 0.3, w.z); S.orbit.dist = 12; S.orbit.phi = 0.3; S.orbit.theta = 0; S.applyOrbit(); });   // van boven in de steeg: de rand langs de gevel
+    await p.mouse.move(3, 3); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + '/bouwpad_functies_' + f + '_rand.png' });
+    for (const [n, c] of [['splitsing', [0, 0]], ['bocht', [2, 0]]]) { await p.evaluate(c => { const S = window.__SC(), w = S.cellToWorld(...c); S.orbit.target.set(w.x, 0.3, w.z); S.orbit.dist = 22; S.orbit.phi = 0.05; S.orbit.theta = 0; S.applyOrbit(); }, c);
+      await p.mouse.move(3, 3); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + '/bouwpad_functies_' + f + '_rand_' + n + '.png' }); }
     await p.evaluate(() => { const S = window.__SC(); S.orbit.dist = 120; S.orbit.phi = 0.05; S.orbit.theta = 0; S.applyOrbit(); });
   }
   console.log('pagina-fouten', JSON.stringify(errs.slice(0, 3)));

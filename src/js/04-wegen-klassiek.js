@@ -41,6 +41,9 @@
   // Bouwpad (Joep koos variatie 5): okerkleurige zeshoekklinkers in het midden, een rand van donkerbruine tegels langs de
   // wanden en daartussen een smalle opsluitband van donker gebakken steen. Zelfde tegelmaat als de klinkers (zijde 19 cm).
   M.padOker = std({ map: hexTegelTex(0.19, 5, 6, '#5e4227', 0.013, (c, r) => { const v = hexH01(c + 4, r + 13); return `hsl(${28 + v * 7}, ${30 + v * 10}%, ${40 + v * 9}%)`; }, null, 110), roughness: 0.93 });
+  // de rand langs de gevels van een Bouwpad (Steeghuizen, 08o): dezelfde zeshoekjes, donkerder terracotta (Joep: "deze rand mag wel
+  // een andere kleur zijn, passend bij de vloer")
+  M.padRand = std({ map: hexTegelTex(0.19, 5, 6, '#4a2c1b', 0.013, (c, r) => { const v = hexH01(c + 9, r + 3); return `hsl(${14 + v * 6}, ${38 + v * 8}%, ${30 + v * 7}%)`; }, null, 110), roughness: 0.93 });
   M.padKlinker = M.padOker.clone(); Object.assign(M.padKlinker, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });   // het midden van het pad, op de rand van beton (05, proef)
   M.stone = std({ color: '#bdb5a5' });
   // Steeg, materiaalvarianten (Ctrl+klik op een geplaatst loopdek schakelt door, zie LOOPDEK_VAR in 05): naast de
