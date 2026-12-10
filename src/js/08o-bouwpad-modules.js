@@ -175,14 +175,28 @@
       }
       // een deur niet waar een binnenmuur tegen de gevel uitkomt (je loopt er dan meteen tegenaan)
       const binnenMuur = (S, x, z) => (S.kamers || []).some(r => { if (r.open) return false; const dx = r.b[0] - r.a[0], dz = r.b[1] - r.a[1], t = Math.max(0, Math.min(1, ((x - r.a[0]) * dx + (z - r.a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - r.a[0] - dx * t, z - r.a[1] - dz * t) < 0.7; });
+      // Rand langs de gevel (Joep: "deze rand mag wel een andere kleur zijn, passend bij de vloer"): de rij driehoekjes van het pad die
+      // tegen een huis aan ligt (een hoekpunt raakt het huis), en de padhelft van de driehoekjes die de gevel doorsnijdt. Samen een
+      // rechte strook tussen de gevel en een rasterlijn, in donkerder terracotta zeshoekjes (padrand) naast de okerkleurige (padoker).
+      // De strook is 60 cm breed en recht: per driehoekje van het pad de randlijnen van het pad (stroken, plein, bochten, kop) die er
+      // vlakbij liggen en waar achter de lijn een huis staat; het deel binnen 60 cm van zo'n lijn is rand (knip: fk houdt het
+      // binnenste, f2 is de rand). Een randlijn zonder huis erachter (de grens tussen een arm en het plein) telt niet.
+      const RANDB = 0.6, randLijnen = (() => { const L = []; for (const k of armen) L.push(...binnen(k, armen)); if (armen.length >= 3) L.push(...pleinBinnen()); for (const H of hoeken(armen)) L.push(...H.in); return L; })();
+      const randKnip = v => { const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][1] + v[1][1] + v[2][1]) / 3, H = [];
+        for (const [nx, nz, c] of randLijnen) { const ds = v.map(p => p[0] * nx + p[1] * nz - c); if (Math.min(...ds) >= RANDB || Math.max(...ds) < -1e-6) continue;
+          const dc = cx * nx + cz * nz - c, px = cx - nx * (dc + 0.15), pz = cz - nz * (dc + 0.15);   // net achter de lijn, ter hoogte van het driehoekje
+          if (soortVan(px, pz) !== 'huis' || soortVan(px + nx * 0.3, pz + nz * 0.3) !== 'pad') continue;
+          H.push([nx, nz, +(c + RANDB).toFixed(5)]); }
+        return H; };
       const lpVan = T => (stukVan.get(T.id) || { lagen: 0 }).lagen, maxL = Math.max(1, ...stukken.map(S => S.lagen));
       for (let li = 0; li <= maxL; li++) {
         const L = li === 0 ? L0 : (m.lv[li] || (m.lv[li] = mv2Level()));
         for (const T of tris) { const d = deel.get(T.id), a = d.P.length ? opp(d.P) : 0, lp = lpVan(T);
           if (li === 0 && a >= d.A * 0.001 && (stukVan.get(T.id) || {}).klein) { L.f[T.id] = stukVan.get(T.id).soort === 'plein' ? 'stonetile' : 'grass'; if (a < d.A * 0.999 && d.keep.length) { (L.fk || (L.fk = {}))[T.id] = d.keep.length === 1 ? d.keep[0] : d.keep; (L.f2 || (L.f2 = {}))[T.id] = 'padoker'; } continue; }
-          if (a < d.A * 0.001 || li > lp) { if (li === 0) L.f[T.id] = 'padoker'; else delete L.f[T.id]; continue; }
+          if (a < d.A * 0.001 || li > lp) { if (li === 0) { const H = randKnip(T.v), P = H.length ? knip(T.v, H) : T.v, aP = P.length ? opp(P) : 0;
+              L.f[T.id] = aP < d.A * 0.001 ? 'padrand' : 'padoker'; if (aP >= d.A * 0.001 && aP < d.A * 0.999) { (L.fk || (L.fk = {}))[T.id] = H.length === 1 ? H[0] : H; (L.f2 || (L.f2 = {}))[T.id] = 'padrand'; } } else delete L.f[T.id]; continue; }
           L.f[T.id] = li === lp ? (woon ? 'pannen' : 'concrete') : li === 0 ? (woon ? 'tile' : 'polished') : vloer;   // dak van terracotta pannen (Italiaans); kantoor en winkel: plat betonnen dak
-          if (a < d.A * 0.999 && d.keep.length) { (L.fk || (L.fk = {}))[T.id] = d.keep.length === 1 ? d.keep[0] : d.keep; if (li === 0) (L.f2 || (L.f2 = {}))[T.id] = 'padoker'; } }
+          if (a < d.A * 0.999 && d.keep.length) { (L.fk || (L.fk = {}))[T.id] = d.keep.length === 1 ? d.keep[0] : d.keep; if (li === 0) (L.f2 || (L.f2 = {}))[T.id] = 'padrand'; } }
         if (li === maxL) break;
         for (const S of stukken) { const t = S.trap[li]; if (t) L.s.push({ a: t.a, d: t.d, n: TN, w: TW, k: 'stair', off: +(t.c + TW / 2).toFixed(4) }); }
         // muren: elk stukje rasterlijn (6 richtingen vanuit elk punt) dat precies op de grens huis | pad of huis | buiten ligt
@@ -243,7 +257,7 @@
         const A = vrij.reduce((s2, T) => s2 + opp(T.v), 0), n = Math.max(1, Math.min(4, Math.floor(A / 14))), stap = Math.max(1, Math.floor(vrij.length / n));
         for (let li = 0; li < (winkel ? 1 : S.lagen); li++) for (let k = 0; k < n; k++) { const T = vrij[Math.min(vrij.length - 1, Math.floor(stap / 2) + k * stap)], [x, z] = cenT(T);
           m.lv[li].o.push({ t: werk ? 'desk' : k === 0 ? 'counter' : 'shelf', x: +x.toFixed(3), z: +z.toFixed(3), rot: (k * 2) % 6 }); } }
-      m.bp.v = 12;
+      m.bp.v = 13;   // 13: rand langs de gevel (padrand)
       // een klein kavel als groen vlak (boom, struiken) of pleintje (bankje, lantaarn), op padhoogte
       for (const S of stukken) if (S.klein) { let g = null, gA = 0; for (const T of S.tris) { const a = opp(T.v); if (a > gA) { gA = a; g = T; } }
         const A = S.tris.reduce((s, T) => s + opp(T.v), 0), cx = g.v.reduce((s, p) => s + p[0], 0) / 3, cz = g.v.reduce((s, p) => s + p[1], 0) / 3;
@@ -380,7 +394,7 @@
     if (typeof modules === 'undefined') return 0;
     let n0 = 0;
     // Steeghuizen uit een eerdere versie (zonder de driehoeken per kavel, nodig voor Shift+klik op een kavel): vernieuwen
-    for (const m of modules) if (m.v === 2 && m.bp && m.bp.huis && m.bp.vorm && Array.isArray(m.bp.huis.stukken) && (m.bp.huis.stukken.some(S => !S.t) || (!m._sig && (m.bp.v | 0) < 12))) {   /* ook: nog nooit zelf bewaard (geen _sig) en van een oudere versie (v 3: schuin dak, v 4: geen ramen op de rand van het vak, v 5: trap tegen de muur, v 6: strak tegen de muur, v 7: scherpe hoeken afgerond, v 8: ramen met luiken, v 11: kamers, v 12: trappen en binnenmuren laten een doorgang vrij) */
+    for (const m of modules) if (m.v === 2 && m.bp && m.bp.huis && m.bp.vorm && Array.isArray(m.bp.huis.stukken) && (m.bp.huis.stukken.some(S => !S.t) || (!m._sig && (m.bp.v | 0) < 13))) {   /* ook: nog nooit zelf bewaard (geen _sig) en van een oudere versie (v 3: schuin dak, v 4: geen ramen op de rand van het vak, v 5: trap tegen de muur, v 6: strak tegen de muur, v 7: scherpe hoeken afgerond, v 8: ramen met luiken, v 11: kamers, v 12: trappen en binnenmuren laten een doorgang vrij) */
       const nw = steeghuisModule(m.bp.vorm, m.bp.variant | 0, undefined, m.bp.functie || 'wonen'); for (const k of Object.keys(m)) if (k !== 'id') delete m[k]; Object.assign(m, nw, { id: m.id }); n0++; }
     const have = new Set(modules.map(m => m.name)); let n = 0;
     for (const c of STEEG_VORMEN) for (let v = 0; v < STEEGHUIS_VARIANTEN.length; v++) if (!have.has(steeghuisNaam(c, v))) { modules.push(steeghuisModule(c, v)); n++; }
